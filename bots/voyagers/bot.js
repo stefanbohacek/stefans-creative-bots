@@ -109,7 +109,7 @@ const botScript = async () => {
               if (hoursRemaining < 1) {
                 const minutes = Math.floor(msRemaining / (60 * 1000));
 
-                if (minutes <= 1) {
+                if (minutes <= 15) {
                   voyager1description += ` and will reach 1 light-day from Earth about now`;
                 } else {
                   voyager1description += ` and will reach 1 light-day from Earth in approximately ${minutes} ${pluralize("minute", minutes)}`;
@@ -129,7 +129,13 @@ const botScript = async () => {
               const hoursElapsed = msElapsed / (60 * 60 * 1000);
 
               if (hoursElapsed < 1) {
-                voyager1description += ` and reached 1 light-day from Earth less than an hour ago`;
+                const minutesElapsed = Math.floor(msElapsed / (60 * 1000));
+
+                if (minutesElapsed <= 15) {
+                  voyager1description += ` and just reached 1 light-day from Earth`;
+                } else {
+                  voyager1description += ` and reached 1 light-day from Earth less than an hour ago`;
+                }
               } else {
                 const days = Math.floor(hoursElapsed / 24);
                 const hours = Math.floor(hoursElapsed % 24);

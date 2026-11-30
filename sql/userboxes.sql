@@ -1,0 +1,11 @@
+CREATE TABLE IF NOT EXISTS userboxes (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  template VARCHAR(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  gallery_title VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
+  category VARCHAR(255) CHARACTER SET utf8mb4 NOT NULL,
+  hidden TINYINT(1) NOT NULL DEFAULT 0,
+  last_posted_at DATETIME NULL DEFAULT NULL,
+  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY unique_template (template),
+  KEY idx_pick (hidden, category, last_posted_at)
+) CHARACTER SET utf8mb4;

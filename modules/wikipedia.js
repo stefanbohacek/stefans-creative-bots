@@ -100,11 +100,52 @@ const getUserboxGalleries = async () => {
 };
 
 const getGalleryUserboxes = async (galleryTitle) => {
-  const doc = await wtf.fetch(galleryTitle);
-  return doc
-    .templates()
-    .filter((t) => t.json().template === "yy")
-    .map((t) => t.json().list[0]);
+  const maxAttempts = 6;
+  let attempt = 0;
+  let templates = null;
+
+  while (templates === null) {
+    try {
+      const doc = await wtf.fetch(galleryTitle, {
+        userAgent: headers["User-Agent"],
+      });
+      templates = doc
+        .templates()
+        .filter((t) => t.json().template === "yy")
+        .map((t) => t.json().list[0]);
+    } catch (err) {
+      attempt++;
+      if (attempt >= maxAttempts) {
+        throw err;
+      } else {
+        const delay = 2000 * 2 ** attempt;
+        console.log(
+          `wikipedia:getAllUserboxes:retry ${galleryTitle} in ${delay}ms`,
+          err.message,
+        );
+        await sleep(delay);
+      }
+    }
+  }
+
+  return templates;
+};
+
+export const getAllUserboxes = async () => {
+  const galleries = await getUserboxGalleries();
+  const userboxes = [];
+
+  for (const gallery of galleries) {
+    const templates = await getGalleryUserboxes(gallery.title);
+
+    for (const template of templates) {
+      userboxes.push({ galleryTitle: gallery.title, template });
+    }
+
+    await sleep(1000);
+  }
+
+  return userboxes;
 };
 
 const renderUserbox = async (template) => {
@@ -145,16 +186,13 @@ export const renderUserboxHTML = async (template) => {
     .replace(/src="\//g, 'src="https://en.wikipedia.org/');
 };
 
-export const getRandomUserbox = async () => {
-  const galleries = await getUserboxGalleries();
-  const gallery = randomFromArray(galleries);
-  const templates = await getGalleryUserboxes(gallery.title);
-  if (!templates.length) {
-    await sleep(1000);
-    return getRandomUserbox();
-  }
+export const getUserboxCategory = (galleryTitle) => {
+  return (
+    galleryTitle.replace(/^Wikipedia:Userboxes\/?/, "").split("/")[0] || "Other"
+  );
+};
 
-  const template = randomFromArray(templates);
+export const getUserbox = async (template) => {
   const html = await renderUserboxHTML(template);
 
   const root = parse(html);
@@ -164,11 +202,6 @@ export const getRandomUserbox = async () => {
     .decode(infoCell?.innerText ?? "")
     .replace(/\s+/g, " ")
     .trim();
-
-  if (!text || text.includes("...") || text.includes("{{{")) {
-    await sleep(1000);
-    return getRandomUserbox();
-  }
 
   return { text, html };
 };

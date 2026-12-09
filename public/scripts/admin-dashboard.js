@@ -54,7 +54,6 @@ document.querySelectorAll(".mention-text").forEach((element) => {
   element.replaceChildren(fragment);
 });
 
-
 const confirmClear = (message) => {
   const answer = prompt(`${message}\n\nType CLEAR to confirm.`);
   const confirmed = answer !== null && answer.trim().toLowerCase() === "clear";
@@ -131,11 +130,11 @@ const updateRespondButton = (row) => {
 
 document.querySelectorAll("tr[data-id]").forEach((row) => {
   if (row.querySelector(".respond")) {
-    row.querySelectorAll("textarea, .respond-like, .respond-boost").forEach(
-      (control) => {
+    row
+      .querySelectorAll("textarea, .respond-like, .respond-boost")
+      .forEach((control) => {
         control.addEventListener("input", () => updateRespondButton(row));
-      },
-    );
+      });
 
     updateRespondButton(row);
 
@@ -174,13 +173,15 @@ document.querySelectorAll("tr[data-id]").forEach((row) => {
     });
   }
 
-  row.querySelector("[data-action='clear']").addEventListener("click", async () => {
-    if (confirmClear("Clear this mention?")) {
-      if (await send("/admin/dashboard/clear", { id: row.dataset.id })) {
-        location.reload();
+  row
+    .querySelector("[data-action='clear']")
+    .addEventListener("click", async () => {
+      if (confirmClear("Clear this mention?")) {
+        if (await send("/admin/dashboard/clear", { id: row.dataset.id })) {
+          location.reload();
+        }
       }
-    }
-  });
+    });
 });
 
 const bulkConfirmations = {
@@ -198,6 +199,10 @@ const updateSelectedButton = () => {
   const button = document.getElementById("clear-selected");
   button.textContent = `Clear selected mentions (${count})`;
   button.disabled = count === 0;
+
+  const likeButton = document.getElementById("like-clear-selected");
+  likeButton.textContent = `Like and clear selected mentions (${count})`;
+  likeButton.disabled = count === 0;
 };
 
 document.querySelectorAll(".select-mention").forEach((checkbox) => {
@@ -224,6 +229,29 @@ if (selectAll) {
     updateSelectedButton();
   });
 }
+
+document
+  .getElementById("like-clear-selected")
+  .addEventListener("click", async () => {
+    if (confirmClear("Like and clear the selected mentions?")) {
+      const resp = await fetch("/admin/dashboard/like-and-clear-selected", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: getSelectedIds() }),
+      });
+      const data = await resp.json();
+
+      if (resp.ok) {
+        if (data.failures.length) {
+          alert(`Some mentions failed:\n\n${data.failures.join("\n")}`);
+        }
+
+        location.reload();
+      } else {
+        alert(`Failed: ${data.error}`);
+      }
+    }
+  });
 
 document.querySelectorAll(".clear-bulk").forEach((button) => {
   button.addEventListener("click", async () => {

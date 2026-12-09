@@ -118,6 +118,53 @@ router.post("/dashboard/clear-:scope(responded|selected)", async (req, res) => {
   }
 });
 
+router.post("/dashboard/like-and-clear-selected", async (req, res) => {
+  try {
+    const ids = Array.isArray(req.body.ids)
+      ? req.body.ids.map(Number).filter(Number.isInteger)
+      : [];
+    const failures = [];
+    let cleared = 0;
+
+    for (const id of ids) {
+      const [rows] = await db.execute(
+        /* sql */ `SELECT * FROM mentions WHERE id = ? AND cleared = 0`,
+        [id],
+      );
+      const mention = rows[0];
+
+      if (mention) {
+        try {
+          if (!mention.favourited) {
+            const bot = findMentionedBot(req, mention);
+            const client = bot ? getMastodonClient(bot) : null;
+
+            if (!client) {
+              throw new Error("Bot token not found");
+            }
+
+            await client.favourite(mention.status_id);
+          }
+
+          await db.execute(
+            /* sql */ `UPDATE mentions SET responded = 1, favourited = 1, cleared = 1 WHERE id = ?`,
+            [mention.id],
+          );
+          cleared++;
+        } catch (err) {
+          console.log(`like and clear ${id} error:`, err);
+          failures.push(`${mention.from_acct}: ${err.message}`);
+        }
+      }
+    }
+
+    res.json({ cleared, failures });
+  } catch (err) {
+    console.log("like and clear selected error:", err);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 router.post("/dashboard/:action", async (req, res) => {
   const { action } = req.params;
   const { id, text, like, boost } = req.body;

@@ -1,4 +1,3 @@
-import convert from "xml-js";
 import mastodonClient from "./../../modules/mastodon/index.js";
 import isBetween from "./../../modules/isBetween.js";
 import consoleLog from "./../../modules/consolelog.js";
@@ -10,9 +9,9 @@ const getLongLat = (datapoint) => {
   // console.log("getLongLat BEGIN");
   let location = { latitude: false, longitude: false };
 
-  if (datapoint?._attributes?.latitude && datapoint?._attributes?.latitude) {
-    location.latitude = datapoint._attributes.latitude;
-    location.longitude = datapoint._attributes.longitude;
+  if (datapoint?.latitude && datapoint?.longitude) {
+    location.latitude = datapoint.latitude;
+    location.longitude = datapoint.longitude;
   } else {
     const locationData =
       datapoint.dispensary_location ||
@@ -25,11 +24,14 @@ const getLongLat = (datapoint) => {
     // console.log("location not available directly", datapoint);
 
     if (locationData) {
-      if (locationData._attributes) {
-        location.latitude = locationData._attributes.latitude;
-        location.longitude = locationData._attributes.longitude;
-      } else if (locationData._text) {
-        const locationArray = locationData._text.split(" ");
+      if (locationData.coordinates) {
+        location.latitude = locationData.coordinates[1];
+        location.longitude = locationData.coordinates[0];
+      } else if (locationData.latitude) {
+        location.latitude = locationData.latitude;
+        location.longitude = locationData.longitude;
+      } else if (typeof locationData === "string") {
+        const locationArray = locationData.split(" ");
         // console.log("parsing...", {
         //   locationArray,
         //   "locationArray[1]": locationArray[1].replace("(", ""),
@@ -79,7 +81,8 @@ const botScript = async (retries = 0) => {
 
   // const datasetUrl = `https://data.nj.gov/api/views/${resource.id}.json`;
   // const datasetUrl = `https://data.nj.gov/api/views/${resource.parent_fxf[0]}.json`;
-  const datasetUrl = `https://data.nj.gov/api/views/${resource.parent_fxf[0]}/rows.xml?accessType=DOWNLOAD`;
+  // const datasetUrl = `https://data.nj.gov/api/views/${resource.parent_fxf[0]}/rows.xml?accessType=DOWNLOAD`;
+  const datasetUrl = `https://data.nj.gov/resource/${resource.parent_fxf[0]}.json?$limit=10000`;
 
   // console.log("loading data...", { datasetName, datasetPermalink });
 
@@ -87,14 +90,15 @@ const botScript = async (retries = 0) => {
   // const data = await response.json();
   const text = await response.text();
   // consoleLog({text});
-  let bodyJSON;
+  let data;
   try {
-    bodyJSON = JSON.parse(convert.xml2json(text, { compact: true, spaces: 4 }));
+    data = JSON.parse(text);
   } catch (err) {
-    throw new Error(`njdatabot: failed to parse response from ${datasetUrl} (HTTP ${response.status}): ${text.slice(0, 300)}`);
+    throw new Error(
+      `njdatabot: failed to parse response from ${datasetUrl} (HTTP ${response.status}): ${text.slice(0, 300)}`,
+    );
   }
-  // consoleLog({bodyJSON});
-  const data = bodyJSON.response.row.row;
+  // consoleLog({data});
 
   const imgData = await makeDataMap(data, getLongLat);
   if (imgData) {
